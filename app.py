@@ -523,6 +523,36 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 }
 .err-text { color: #BE123C; font-weight: 700; }
 
+/* QC Example status pill strip */
+.ex-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 12px 0;
+}
+.ex-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+}
+.ex-pill.active {
+  background: #DBEAFE;
+  color: #1D4ED8;
+  border-color: #93C5FD;
+}
+.ex-pill.filled {
+  background: #DCFCE7;
+  color: #15803D;
+  border-color: #86EFAC;
+}
+
 /* Buttons */
 .stDownloadButton > button, .stButton > button[kind="primary"] {
   background: #FFFFFF !important;
@@ -628,17 +658,75 @@ def cached_load_bundle(xlsx_bytes: bytes, target_month: str) -> dict[str, Any]:
         tmp_path.unlink(missing_ok=True)
 
 
+def _init_qc_examples_state(codes: list[str]) -> dict[str, list[dict[str, Any]]]:
+    store = st.session_state.setdefault("qc_error_examples", {})
+    for c in codes:
+        if c not in store:
+            store[c] = [
+                {"title": f"ตัวอย่างที่ {i + 1}", "note": "", "image_bytes": None, "ext": ".png"}
+                for i in range(3)
+            ]
+    return store
+
+
+def _count_filled_slots(slots: list[dict[str, Any]]) -> int:
+    return sum(
+        1 for s in slots
+        if s.get("image_bytes") is not None or (s.get("note") or "").strip()
+    )
+
+
+def _examples_digest(store: dict[str, list[dict[str, Any]]]) -> str:
+    h = hashlib.md5()
+    for tc in sorted(store.keys()):
+        h.update(tc.encode("utf-8"))
+        for s in store[tc]:
+            h.update((s.get("title") or "").encode("utf-8"))
+            h.update((s.get("note") or "").encode("utf-8"))
+            ib = s.get("image_bytes")
+            if ib:
+                h.update(ib[:256])
+                h.update(str(len(ib)).encode("ascii"))
+    return h.hexdigest()[:10]
+
+
 @st.cache_data(show_spinner=False)
 def cached_build_pptx(
     xlsx_bytes: bytes,
     target_month: str,
     include_tuple: tuple[tuple[str, bool], ...],
     qc_topics_tuple: tuple[str, ...],
+    examples_digest: str = "",
+    examples_payload: dict[str, list[dict[str, Any]]] | None = None,
 ) -> tuple[bytes, dict[str, Any]]:
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tf:
-        tf.write(xlsx_bytes)
-        tmp_xlsx = Path(tf.name)
-    out_pptx = tmp_xlsx.with_name(f"MLPR_Monthly_Report_{target_month}.pptx")
+    import shutil
+    tmp_dir = Path(tempfile.mkdtemp(prefix="mlpr_st_build_"))
+    tmp_xlsx = tmp_dir / "source.xlsx"
+    tmp_xlsx.write_bytes(xlsx_bytes)
+    out_pptx = tmp_dir / f"MLPR_Monthly_Report_{target_month}.pptx"
+
+    error_examples_map: dict[str, list[dict[str, Any]]] = {}
+    if examples_payload:
+        for tc, slots in examples_payload.items():
+            built_slots: list[dict[str, Any]] = []
+            for idx, s in enumerate(slots):
+                img_path: str | None = None
+                ib = s.get("image_bytes")
+                if ib:
+                    ext = s.get("ext") or ".png"
+                    safe_tc = re.sub(r"[^A-Za-z0-9_-]", "_", tc)
+                    fp = tmp_dir / f"ex_{safe_tc}_{idx + 1}{ext}"
+                    fp.write_bytes(ib)
+                    img_path = str(fp)
+                note_txt = (s.get("note") or "").strip()
+                built_slots.append({
+                    "title": (s.get("title") or f"ตัวอย่างที่ {idx + 1}").strip() or f"ตัวอย่างที่ {idx + 1}",
+                    "image_path": img_path,
+                    "note": note_txt or "ระบุสาเหตุที่อนุมัติผิด และจุดสังเกตที่ทีม QC ต้องระวัง",
+                    "date": "อัปโหลดจากหน้าแดชบอร์ด" if img_path else f"อัปโหลดรูปตัวอย่างที่ {idx + 1}",
+                })
+            error_examples_map[tc] = built_slots
+
     try:
         res = build_full_presentation(
             xlsx_path=tmp_xlsx,
@@ -646,11 +734,11 @@ def cached_build_pptx(
             output_pptx_path=out_pptx,
             include_sections=dict(include_tuple),
             qc_topics=list(qc_topics_tuple),
+            error_examples_map=error_examples_map or None,
         )
         return out_pptx.read_bytes(), res
     finally:
-        tmp_xlsx.unlink(missing_ok=True)
-        out_pptx.unlink(missing_ok=True)
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def fmt_int(v: float | int) -> str:
@@ -948,8 +1036,10 @@ with col_hero:
         unsafe_allow_html=True,
     )
     st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+    qc_store_top = _init_qc_examples_state(list(bundle["qc"]["topic_names"].keys()) or DEFAULT_QC_TOPICS)
+    ex_dig = _examples_digest(qc_store_top)
     sig = hashlib.md5(xlsx_bytes).hexdigest()[:8]
-    pptx_key = f"pptx_cache_{sig}_{selected_month}_{active_sec_count}_{len(selected_topics)}"
+    pptx_key = f"pptx_cache_{sig}_{selected_month}_{active_sec_count}_{len(selected_topics)}_{ex_dig}"
     c_btn1, c_btn2 = st.columns([1.22, 1.0])
     with c_btn1:
         if st.button(
@@ -963,6 +1053,8 @@ with col_hero:
                     selected_month,
                     tuple(sorted(include_map.items())),
                     tuple(selected_topics or DEFAULT_QC_TOPICS),
+                    examples_digest=ex_dig,
+                    examples_payload=qc_store_top,
                 )
             st.session_state[pptx_key] = (p_bytes, p_meta)
     with c_btn2:
@@ -1139,6 +1231,80 @@ with ch_r:
         apply_chart_style(fig_3m, height=280)
         fig_3m.update_yaxes(range=[0, max(t_vals, default=1) * 1.22])
         st.plotly_chart(fig_3m, use_container_width=True, config={"displayModeBar": False})
+
+st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+qc_ex_store = _init_qc_examples_state(qc_codes)
+filled_topics_cnt = sum(1 for c in qc_codes if _count_filled_slots(qc_ex_store[c]) > 0)
+
+with st.container(border=True):
+    st.markdown(
+        f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;'>"
+        f"<div style='font-size:15px;font-weight:800;color:#142B4F;'>"
+        f"📸 รูปตัวอย่างที่อนุมัติผิด — หัวข้อ {topic_code} (ไปแสดงในสไลด์ 3/3)</div>"
+        f"<div class='ready-badge {'blue' if filled_topics_cnt > 0 else ''}'>ใส่แล้ว {filled_topics_cnt} / {len(qc_codes)} หัวข้อ</div>"
+        f"</div>"
+        f"<div style='font-size:12px;color:#5C7290;'>"
+        f"สลับหัวข้อที่ Dropdown ด้านบนเพื่ออัปโหลดรูปและกรอกข้อความแยกตามแต่ละหัวข้อได้ครบทั้ง T+7 ถึง R10 (ระบบจำไว้ให้ระหว่างสลับหัวข้อ)</div>",
+        unsafe_allow_html=True,
+    )
+
+    pills_html = []
+    for c in qc_codes:
+        cnt = _count_filled_slots(qc_ex_store[c])
+        cls = "ex-pill"
+        if c == topic_code:
+            cls += " active"
+        elif cnt > 0:
+            cls += " filled"
+        pills_html.append(f'<span class="{cls}">{c} · {cnt}/3</span>')
+    st.markdown(f'<div class="ex-strip">{"".join(pills_html)}</div>', unsafe_allow_html=True)
+
+    slot_cols = st.columns(3, gap="medium")
+    for idx, scol in enumerate(slot_cols):
+        slot = qc_ex_store[topic_code][idx]
+        with scol:
+            st.markdown(f"**ช่องที่ {idx + 1}**")
+            new_title = st.text_input(
+                f"ป้ายหัวข้อ {idx + 1}",
+                value=slot.get("title", f"ตัวอย่างที่ {idx + 1}"),
+                key=f"ex_title_{topic_code}_{idx}",
+                placeholder=f"ตัวอย่างที่ {idx + 1}",
+                label_visibility="collapsed",
+            )
+            slot["title"] = new_title
+
+            up = st.file_uploader(
+                f"อัปโหลดรูป {topic_code} #{idx + 1}",
+                type=["png", "jpg", "jpeg"],
+                key=f"ex_file_{topic_code}_{idx}",
+                label_visibility="collapsed",
+            )
+            if up is not None:
+                ext = Path(up.name).suffix.lower() or ".png"
+                slot["image_bytes"] = up.getvalue()
+                slot["ext"] = ext if ext in (".png", ".jpg", ".jpeg") else ".png"
+
+            if slot.get("image_bytes"):
+                st.image(slot["image_bytes"], use_container_width=True)
+                if st.button("🗑️ ลบรูปนี้", key=f"ex_del_{topic_code}_{idx}", use_container_width=True):
+                    slot["image_bytes"] = None
+                    st.rerun()
+            else:
+                st.markdown(
+                    "<div style='padding:18px 10px;border-radius:12px;background:#F8FBFF;"
+                    "border:1.5px dashed #BFDBFE;text-align:center;font-size:12px;color:#64748B;margin-bottom:8px;'>"
+                    "ยังไม่ได้อัปโหลดรูป<br/>(รองรับ JPG / PNG)</div>",
+                    unsafe_allow_html=True,
+                )
+
+            new_note = st.text_area(
+                "สาเหตุ / ข้อสังเกตสำหรับทีม",
+                value=slot.get("note", ""),
+                key=f"ex_note_{topic_code}_{idx}",
+                height=96,
+                placeholder="พิมพ์สาเหตุที่อนุมัติผิด และข้อสังเกตที่ทีม QC ต้องระวัง...",
+            )
+            slot["note"] = new_note
 
 # ---------------------------------------------------------------------------
 # SECTION 02: Performance พนักงานทีมหลัก (TG) — Dropdown: ภาพรวม / รายทีม
