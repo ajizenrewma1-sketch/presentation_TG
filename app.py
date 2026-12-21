@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 import tempfile
 from pathlib import Path
@@ -27,7 +28,7 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------------------------
-# Blue-White Liquid Glass CSS (matching the proportions of reference layout)
+# Blue-White Liquid Glass CSS (with Material Icon protection!)
 # ---------------------------------------------------------------------------
 st.markdown(
     """
@@ -44,8 +45,8 @@ st.markdown(
   --bg-top: #F2F7FD;
   --bg-mid: #EBF3FC;
   --bg-bot: #F7FAFF;
-  --card-bg: rgba(255, 255, 255, 0.88);
-  --card-border: rgba(203, 222, 245, 0.78);
+  --card-bg: rgba(255, 255, 255, 0.90);
+  --card-border: rgba(203, 222, 245, 0.82);
   --text-main: #162A4A;
   --text-muted: #5C7290;
   --green-bg: #DCFCE7;
@@ -57,8 +58,27 @@ st.markdown(
   --teal: #0D9488;
 }
 
-html, body, [class*="css"], .stApp, p, div, span, label, h1, h2, h3, h4, button, input, select {
+html {
+  scroll-behavior: smooth;
+}
+
+/* Apply Thai font without clobbering Streamlit Material Symbols icons */
+html, body, .stApp, p, h1, h2, h3, h4, label, input, select, textarea,
+button:not([data-testid*="Icon"]),
+.stMarkdown, .stMarkdown p, .stMarkdown li, .stMarkdown strong,
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] label,
+[data-testid="stExpander"] summary p {
   font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+}
+
+/* Explicitly preserve Streamlit Material icon font (fixes 'arrow_right' overlap!) */
+[data-testid="stIconMaterial"],
+.material-symbols-rounded,
+.material-icons,
+[data-testid="stExpanderToggleIcon"] {
+  font-family: 'Material Symbols Rounded', 'Material Icons' !important;
+  font-weight: normal !important;
+  font-style: normal !important;
 }
 
 .stApp {
@@ -70,16 +90,14 @@ html, body, [class*="css"], .stApp, p, div, span, label, h1, h2, h3, h4, button,
   color: var(--text-main);
 }
 
-/* Main container spacing */
 .block-container {
-  padding-top: 1.15rem !important;
-  padding-bottom: 2.5rem !important;
+  padding-top: 1.1rem !important;
+  padding-bottom: 4.5rem !important;
   max-width: 1440px;
 }
 
-/* Sidebar styling */
 [data-testid="stSidebar"] {
-  background: rgba(255, 255, 255, 0.86) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
   backdrop-filter: blur(18px);
   border-right: 1px solid rgba(191, 219, 254, 0.72) !important;
   box-shadow: 4px 0 24px rgba(20, 43, 79, 0.04);
@@ -88,12 +106,21 @@ html, body, [class*="css"], .stApp, p, div, span, label, h1, h2, h3, h4, button,
   padding-top: 1rem !important;
 }
 
-/* Hide default chrome */
 #MainMenu { visibility: hidden; }
 footer { visibility: hidden; }
 header[data-testid="stHeader"] { background: transparent !important; }
 
-/* Brand header inside sidebar */
+/* Fix expander header spacing */
+[data-testid="stExpander"] details {
+  border-radius: 12px !important;
+  border: 1px solid rgba(203, 222, 245, 0.85) !important;
+  background: rgba(248, 251, 255, 0.85) !important;
+}
+[data-testid="stExpander"] summary {
+  padding: 0.45rem 0.7rem !important;
+}
+
+/* Sidebar brand */
 .sb-brand {
   display: flex;
   align-items: center;
@@ -128,7 +155,6 @@ header[data-testid="stHeader"] { background: transparent !important; }
   color: var(--text-muted);
   margin-top: 2px;
 }
-
 .sb-section-label {
   font-size: 11px;
   font-weight: 700;
@@ -137,7 +163,6 @@ header[data-testid="stHeader"] { background: transparent !important; }
   text-transform: uppercase;
   margin: 12px 0 6px 0;
 }
-
 .sb-status-pill {
   display: inline-flex;
   align-items: center;
@@ -155,7 +180,7 @@ header[data-testid="stHeader"] { background: transparent !important; }
   color: var(--amber-fg);
 }
 
-/* Quick jump nav links in sidebar */
+/* Quick jump nav */
 .sb-nav {
   display: flex;
   flex-direction: column;
@@ -196,7 +221,7 @@ header[data-testid="stHeader"] { background: transparent !important; }
   flex-shrink: 0;
 }
 
-/* Hero Banner (Left Top Card) */
+/* Hero Banner */
 .hero-card {
   position: relative;
   border-radius: 22px;
@@ -207,7 +232,7 @@ header[data-testid="stHeader"] { background: transparent !important; }
     linear-gradient(135deg, #102344 0%, #1E3A6D 52%, #2563EB 100%);
   color: #FFFFFF;
   box-shadow: 0 18px 40px rgba(20, 43, 79, 0.22);
-  min-height: 268px;
+  min-height: 256px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -251,11 +276,11 @@ header[data-testid="stHeader"] { background: transparent !important; }
 }
 .hero-meta {
   font-size: 12px;
-  color: rgba(224, 242, 254, 0.86);
+  color: rgba(224, 242, 254, 0.88);
   line-height: 1.55;
 }
 
-/* White frosted panel card */
+/* Status Panel */
 .glass-panel {
   background: var(--card-bg);
   backdrop-filter: blur(18px);
@@ -263,7 +288,7 @@ header[data-testid="stHeader"] { background: transparent !important; }
   border-radius: 22px;
   padding: 20px 22px;
   box-shadow: 0 12px 30px rgba(30, 58, 109, 0.06);
-  min-height: 268px;
+  min-height: 256px;
 }
 .panel-hdr {
   display: flex;
@@ -295,16 +320,9 @@ header[data-testid="stHeader"] { background: transparent !important; }
   font-weight: 700;
   white-space: nowrap;
 }
-.ready-badge.blue {
-  background: #DBEAFE;
-  color: #1D4ED8;
-}
-.ready-badge.rose {
-  background: var(--rose-bg);
-  color: var(--rose-fg);
-}
+.ready-badge.blue { background: #DBEAFE; color: #1D4ED8; }
+.ready-badge.rose { background: var(--rose-bg); color: var(--rose-fg); }
 
-/* 3x3 readiness mini grid */
 .status-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -331,32 +349,12 @@ header[data-testid="stHeader"] { background: transparent !important; }
   align-items: center;
   margin-bottom: 3px;
 }
-.mini-tag {
-  font-size: 10.2px;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-.mini-ok {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--green-fg);
-}
-.mini-name {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--navy);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.mini-val {
-  font-size: 14.5px;
-  font-weight: 800;
-  color: var(--navy-deep);
-  margin-top: 2px;
-}
+.mini-tag { font-size: 10.2px; color: var(--text-muted); font-weight: 600; }
+.mini-ok { font-size: 10px; font-weight: 700; color: var(--green-fg); }
+.mini-name { font-size: 12px; font-weight: 700; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-val { font-size: 14.5px; font-weight: 800; color: var(--navy-deep); margin-top: 2px; }
 
-/* Section Header bar */
+/* Section Header */
 .sec-hdr {
   display: flex;
   align-items: center;
@@ -364,11 +362,7 @@ header[data-testid="stHeader"] { background: transparent !important; }
   margin: 22px 0 12px 0;
   padding-top: 6px;
 }
-.sec-hdr-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
+.sec-hdr-left { display: flex; align-items: center; gap: 12px; }
 .sec-badge {
   width: 34px;
   height: 34px;
@@ -391,21 +385,12 @@ header[data-testid="stHeader"] { background: transparent !important; }
   background: linear-gradient(135deg, #0F766E 0%, #0EA5E9 100%);
   box-shadow: 0 6px 14px rgba(14, 165, 233, 0.22);
 }
-.sec-title {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--navy-deep);
-  line-height: 1.2;
-}
-.sec-sub {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 1px;
-}
+.sec-title { font-size: 18px; font-weight: 800; color: var(--navy-deep); line-height: 1.2; }
+.sec-sub { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
 
-/* KPI card row */
+/* KPI Card */
 .kpi-card {
-  background: rgba(255, 255, 255, 0.90);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(14px);
   border: 1px solid rgba(203, 222, 245, 0.85);
   border-radius: 18px;
@@ -413,19 +398,8 @@ header[data-testid="stHeader"] { background: transparent !important; }
   box-shadow: 0 8px 22px rgba(30, 58, 109, 0.05);
   height: 100%;
 }
-.kpi-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-}
-.kpi-val {
-  font-size: 27px;
-  font-weight: 800;
-  color: var(--navy-deep);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
+.kpi-label { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
+.kpi-val { font-size: 27px; font-weight: 800; color: var(--navy-deep); line-height: 1.15; letter-spacing: -0.02em; }
 .kpi-chip {
   display: inline-flex;
   align-items: center;
@@ -440,23 +414,116 @@ header[data-testid="stHeader"] { background: transparent !important; }
 .kpi-chip.down { background: var(--rose-bg); color: var(--rose-fg); }
 .kpi-chip.info { background: #E0F2FE; color: #0369A1; }
 .kpi-chip.muted { background: #F1F5F9; color: #475569; }
-.kpi-note {
-  font-size: 11.2px;
-  color: var(--text-muted);
-  margin-top: 7px;
-}
 
-/* Chart card wrapper using Streamlit bordered container */
+/* Card Wrapper */
 div[data-testid="stVerticalBlockBorderWrapper"] {
-  background: rgba(255, 255, 255, 0.90) !important;
+  background: rgba(255, 255, 255, 0.92) !important;
   backdrop-filter: blur(14px);
   border: 1px solid rgba(203, 222, 245, 0.85) !important;
   border-radius: 18px !important;
   box-shadow: 0 10px 26px rgba(30, 58, 109, 0.055) !important;
-  padding: 14px 16px 10px 16px !important;
+  padding: 14px 16px 12px 16px !important;
 }
 
-/* Primary download / action button polish */
+/* Custom Beautiful Blue-White Glass Tables */
+.glass-tbl-wrap {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+  border-radius: 13px;
+  border: 1px solid rgba(203, 222, 245, 0.85);
+  background: #FFFFFF;
+}
+.glass-tbl {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.6px;
+  color: #1E293B;
+  font-family: 'Noto Sans Thai', sans-serif !important;
+}
+.glass-tbl thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, #EFF6FF 0%, #E2EEFC 100%);
+  color: #1E3A6D;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 10px 12px;
+  border-bottom: 1.5px solid #BFDBFE;
+  white-space: nowrap;
+}
+.glass-tbl tbody td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #EDF3FA;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.glass-tbl tbody tr:last-child td {
+  border-bottom: none;
+}
+.glass-tbl tbody tr:nth-child(even) {
+  background: #F9FCFF;
+}
+.glass-tbl tbody tr:hover {
+  background: #EFF6FF !important;
+}
+.glass-tbl tbody tr.total-row {
+  background: linear-gradient(90deg, #E8F1FD 0%, #EFF6FF 100%) !important;
+  font-weight: 800;
+  color: #142B4F;
+}
+.glass-tbl tbody tr.total-row td {
+  border-top: 1.5px solid #93C5FD;
+  padding: 10px 12px;
+}
+.t-left { text-align: left; }
+.t-center { text-align: center; }
+.t-right { text-align: right; }
+.t-bold { font-weight: 700; color: #142B4F; }
+
+.rk-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.rk-1 { background: #FEF3C7; color: #B45309; border: 1px solid #FCD34D; }
+.rk-2 { background: #E2E8F0; color: #334155; border: 1px solid #CBD5E1; }
+.rk-3 { background: #FFEDD5; color: #C2410C; border: 1px solid #FDBA74; }
+.rk-n { background: #EFF6FF; color: #1E3A6D; }
+.rk-err1 { background: #FFE4E6; color: #BE123C; border: 1px solid #FDA4AF; }
+.rk-err2 { background: #FFEDD5; color: #C2410C; border: 1px solid #FDBA74; }
+.rk-err3 { background: #FEF3C7; color: #B45309; border: 1px solid #FCD34D; }
+
+.team-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.2px;
+  font-weight: 700;
+  background: #E0F2FE;
+  color: #0369A1;
+  white-space: nowrap;
+}
+.score-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.2px;
+  font-weight: 700;
+  background: #DBEAFE;
+  color: #1D4ED8;
+}
+.err-text { color: #BE123C; font-weight: 700; }
+
+/* Buttons */
 .stDownloadButton > button, .stButton > button[kind="primary"] {
   background: #FFFFFF !important;
   color: #1E3A6D !important;
@@ -473,13 +540,48 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
   color: #1D4ED8 !important;
   transform: translateY(-1px);
 }
+
+/* Floating Go To Top Button */
+.go-top-btn {
+  position: fixed;
+  right: 26px;
+  bottom: 24px;
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #1E3A6D 0%, #2563EB 100%);
+  color: #FFFFFF !important;
+  text-decoration: none !important;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 10px 24px rgba(30, 58, 109, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  transition: all 0.18s ease;
+}
+.go-top-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(37, 99, 235, 0.38);
+  color: #FFFFFF !important;
+}
 </style>
 """,
     unsafe_allow_html=True,
 )
 
+# Top anchor + floating Go To Top button
+st.markdown(
+    """
+<div id="top-anchor"></div>
+<a class="go-top-btn" href="#top-anchor" title="กลับขึ้นด้านบนสุด">↑ ขึ้นด้านบน</a>
+""",
+    unsafe_allow_html=True,
+)
+
 # ---------------------------------------------------------------------------
-# Helpers: Google Sheet Export & Formatting
+# Helpers: Google Sheet Export, Formatting & Styled HTML Tables
 # ---------------------------------------------------------------------------
 SHEET_ID_RE = re.compile(r"/spreadsheets/d/([a-zA-Z0-9-_]+)")
 
@@ -559,19 +661,91 @@ def fmt_money_compact(v: float) -> str:
     v = float(v or 0)
     if abs(v) >= 1_000_000:
         return f"฿{v / 1_000_000:,.2f}M"
-    if abs(v) >= 1_000:
-        return f"฿{v:,.0f}"
     return f"฿{v:,.0f}"
 
 
-def kpi_html(label: str, value: str, chip_text: str = "", chip_cls: str = "info", note: str = "") -> str:
+def render_glass_table(
+    df: pd.DataFrame,
+    formats: dict[str, str] | None = None,
+    align: dict[str, str] | None = None,
+    rank_mode: str | None = None,  # "perf" | "err" | None
+    highlight_err_cols: set[str] | None = None,
+    pill_cols: set[str] | None = None,
+    score_cols: set[str] | None = None,
+    bold_cols: set[str] | None = None,
+    total_last_row: bool = False,
+    max_height_px: int | None = None,
+) -> None:
+    """Render a crisp Blue-White styled HTML table with zero trailing blank rows."""
+    formats = formats or {}
+    align = align or {}
+    highlight_err_cols = highlight_err_cols or set()
+    pill_cols = pill_cols or set()
+    score_cols = score_cols or set()
+    bold_cols = bold_cols or set()
+
+    cols = list(df.columns)
+    thead_cells = []
+    for c in cols:
+        al = align.get(c, "right" if c in formats else "left")
+        thead_cells.append(f'<th class="t-{al}">{html.escape(str(c))}</th>')
+
+    body_rows = []
+    n_rows = len(df)
+    for r_idx, (_, row) in enumerate(df.iterrows()):
+        is_total = total_last_row and (r_idx == n_rows - 1)
+        tr_cls = ' class="total-row"' if is_total else ""
+        tds = []
+        for c in cols:
+            val = row[c]
+            al = align.get(c, "right" if c in formats else "left")
+            if pd.isna(val) or val is None:
+                cell_html = ""
+            elif c == "อันดับ" and rank_mode and not is_total and str(val).strip() != "":
+                raw_s = str(val).strip()
+                if rank_mode == "perf":
+                    rcls = "rk-1" if raw_s == "1" else ("rk-2" if raw_s == "2" else ("rk-3" if raw_s == "3" else "rk-n"))
+                else:
+                    rcls = "rk-err1" if raw_s == "1" else ("rk-err2" if raw_s == "2" else ("rk-err3" if raw_s == "3" else "rk-n"))
+                cell_html = f'<span class="rk-pill {rcls}">{html.escape(raw_s)}</span>'
+                al = "center"
+            elif c in pill_cols and str(val).strip() != "":
+                cell_html = f'<span class="team-pill">{html.escape(str(val))}</span>'
+            elif c in score_cols and not is_total:
+                fmt_s = formats.get(c, "{:,.2f}%")
+                cell_html = f'<span class="score-pill">{fmt_s.format(float(val))}</span>'
+            elif c in formats:
+                txt = formats[c].format(float(val))
+                if c in highlight_err_cols and float(val) > 0 and not is_total:
+                    cell_html = f'<span class="err-text">{txt}</span>'
+                elif c in bold_cols:
+                    cell_html = f'<span class="t-bold">{txt}</span>'
+                else:
+                    cell_html = txt
+            else:
+                txt = html.escape(str(val))
+                cell_html = f'<span class="t-bold">{txt}</span>' if c in bold_cols else txt
+            tds.append(f'<td class="t-{al}">{cell_html}</td>')
+        body_rows.append(f"<tr{tr_cls}>{''.join(tds)}</tr>")
+
+    style_attr = f' style="max-height:{max_height_px}px;"' if max_height_px else ""
+    table_html = (
+        f'<div class="glass-tbl-wrap"{style_attr}>'
+        f'<table class="glass-tbl">'
+        f'<thead><tr>{"".join(thead_cells)}</tr></thead>'
+        f'<tbody>{"".join(body_rows)}</tbody>'
+        f'</table></div>'
+    )
+    st.markdown(table_html, unsafe_allow_html=True)
+
+
+def kpi_html(label: str, value: str, chip_text: str = "", chip_cls: str = "info") -> str:
     chip = f'<div class="kpi-chip {chip_cls}">{chip_text}</div>' if chip_text else ""
-    nt = f'<div class="kpi-note">{note}</div>' if note else ""
     return f"""
 <div class="kpi-card">
   <div class="kpi-label">{label}</div>
   <div class="kpi-val">{value}</div>
-  {chip}{nt}
+  {chip}
 </div>"""
 
 
@@ -592,10 +766,10 @@ def sec_header(anchor: str, num: str, title: str, subtitle: str, badge_text: str
     )
 
 
-def apply_chart_style(fig: go.Figure, height: int = 295) -> go.Figure:
+def apply_chart_style(fig: go.Figure, height: int = 290) -> go.Figure:
     fig.update_layout(
         height=height,
-        margin=dict(l=12, r=12, t=30, b=14),
+        margin=dict(l=12, r=14, t=30, b=14),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Noto Sans Thai, sans-serif", color="#334155", size=12),
@@ -676,7 +850,6 @@ with st.sidebar:
         st.caption("วาง URL Google Sheet หรืออัปโหลดไฟล์ Excel ด้านบน เพื่อดูแดชบอร์ดและดาวน์โหลดสไลด์อัตโนมัติครับ")
         st.stop()
 
-    # Load available months
     with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tf_m:
         tf_m.write(xlsx_bytes)
         tmp_m = Path(tf_m.name)
@@ -698,7 +871,7 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
-    with st.expander("⚙️ ตั้งค่าหัวข้อสไลด์ที่ออก", expanded=False):
+    with st.expander("ตั้งค่าหัวข้อสไลด์ที่ออก", expanded=False):
         inc_cover = st.checkbox("1. หน้าปก", value=True)
         inc_agenda = st.checkbox("2. หน้าสารบัญ", value=True)
         inc_qc = st.checkbox("3. ผลประกอบการ QC", value=True)
@@ -732,7 +905,7 @@ with st.sidebar:
     )
 
 # ---------------------------------------------------------------------------
-# Load Aggregated Data Bundle (cached)
+# Load Data Bundle
 # ---------------------------------------------------------------------------
 with st.spinner(f"กำลังประมวลผลข้อมูลประจำเดือน {format_month_full_th(selected_month)}..."):
     bundle = cached_load_bundle(xlsx_bytes, selected_month)
@@ -753,7 +926,7 @@ active_sec_count = sum(1 for v in include_map.values() if v)
 trend_str = " / ".join(bundle["trend_labels"])
 
 # ---------------------------------------------------------------------------
-# Top Hero Row (Left Blue Gradient Banner + Right 3×3 Status Card Grid)
+# Top Hero Row
 # ---------------------------------------------------------------------------
 col_hero, col_ready = st.columns([1.05, 1.38], gap="medium")
 
@@ -775,10 +948,9 @@ with col_hero:
         unsafe_allow_html=True,
     )
     st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
-    # One-click PPTX build + download directly under the hero card
     sig = hashlib.md5(xlsx_bytes).hexdigest()[:8]
     pptx_key = f"pptx_cache_{sig}_{selected_month}_{active_sec_count}_{len(selected_topics)}"
-    c_btn1, c_btn2 = st.columns([1.2, 1.0])
+    c_btn1, c_btn2 = st.columns([1.22, 1.0])
     with c_btn1:
         if st.button(
             f"⬇ สร้าง PowerPoint {bundle['est_slides']} สไลด์ ({bundle['month_short_th']})",
@@ -969,11 +1141,10 @@ with ch_r:
         st.plotly_chart(fig_3m, use_container_width=True, config={"displayModeBar": False})
 
 # ---------------------------------------------------------------------------
-# SECTION 02: Performance ทีมหลัก (TG)
+# SECTION 02: Performance พนักงานทีมหลัก (TG) — Dropdown: ภาพรวม / รายทีม
 # ---------------------------------------------------------------------------
 tg = bundle["tg"]
-tg_chg_txt = f"{'↑' if (tg['pct_chg'] or 0) >= 0 else '↓'} {tg['pct_chg']:+.1f}% จากเดือนก่อน" if tg["pct_chg"] is not None else "—"
-tg_chg_cls = "up" if (tg["pct_chg"] or 0) >= 0 else "down"
+tg_team_list = list(tg["raw"].get("teams", []))
 
 sec_header(
     "sec-tg",
@@ -982,56 +1153,176 @@ sec_header(
     f"{tg['team_count']} ทีม · {tg['member_count']} คน · เฉลี่ยทั้งแผนก {fmt_int(tg['dept_avg'])} /วัน",
 )
 
-k1, k2, k3, k4 = st.columns(4)
-k1.markdown(kpi_html("ปริมาณงานรวมทีม TG", fmt_int(tg["total_work"]), tg_chg_txt, tg_chg_cls), unsafe_allow_html=True)
-k2.markdown(kpi_html("เฉลี่ยต่อวัน (ทั้งแผนก)", f"{tg['dept_avg']:,.0f}", f"{fmt_int(tg['total_days'])} วันทำงานรวม", "info"), unsafe_allow_html=True)
-k3.markdown(kpi_html("อนุมัติผิด (ไม่อนุโลม)", fmt_int(tg["total_err"]), "ใช้จัดอันดับยอดผิด TG", "down"), unsafe_allow_html=True)
-k4.markdown(kpi_html("ยอดอนุโลมรวม", fmt_int(tg["total_tol"]), f"เฉลี่ย {tg['total_err'] / max(tg['member_count'], 1):.1f} ผิด/คน", "muted"), unsafe_allow_html=True)
+tg_pick_col, _ = st.columns([1.4, 3.6])
+with tg_pick_col:
+    tg_view_opts = ["ภาพรวมทุกทีม"] + tg_team_list
+    selected_tg_view = st.selectbox(
+        "เลือกดูรายทีมหรือภาพรวม (TG)",
+        options=tg_view_opts,
+        format_func=lambda x: f"ภาพรวมทุกทีม ({tg['team_count']} ทีม · {tg['member_count']} คน)" if x == "ภาพรวมทุกทีม" else f"{x} ({len(tg['raw']['current'].get(x, []))} คน)",
+        label_visibility="collapsed",
+    )
 
-st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
-tc_l, tc_r = st.columns([1.2, 1.4], gap="medium")
-with tc_l:
-    with st.container(border=True):
-        st.markdown("**ค่าเฉลี่ย Product / Day แยกตามทีม**")
-        tdf = tg["team_summary_df"]
-        fig_t = go.Figure(
-            go.Bar(
-                x=tdf["ทีม"],
-                y=tdf["เฉลี่ยต่อวัน"],
-                marker_color=["#1E3A6D", "#2563EB", "#3B82F6", "#0EA5E9", "#0D9488"][:len(tdf)],
-                marker_cornerradius=8,
-                text=[f"{v:,.0f}" for v in tdf["เฉลี่ยต่อวัน"]],
-                textposition="outside",
-                hovertemplate="%{x}: <b>%{y:,.1f}</b> /วัน<extra></extra>",
+if selected_tg_view == "ภาพรวมทุกทีม":
+    tg_chg_txt = f"{'↑' if (tg['pct_chg'] or 0) >= 0 else '↓'} {tg['pct_chg']:+.1f}% จากเดือนก่อน" if tg["pct_chg"] is not None else "—"
+    tg_chg_cls = "up" if (tg["pct_chg"] or 0) >= 0 else "down"
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.markdown(kpi_html("ปริมาณงานรวมทีม TG", fmt_int(tg["total_work"]), tg_chg_txt, tg_chg_cls), unsafe_allow_html=True)
+    k2.markdown(kpi_html("เฉลี่ยต่อวัน (ทั้งแผนก)", f"{tg['dept_avg']:,.0f}", f"{fmt_int(tg['total_days'])} วันทำงานรวม", "info"), unsafe_allow_html=True)
+    k3.markdown(kpi_html("อนุมัติผิด (ไม่อนุโลม)", fmt_int(tg["total_err"]), "ใช้จัดอันดับยอดผิด TG", "down"), unsafe_allow_html=True)
+    k4.markdown(kpi_html("ยอดอนุโลมรวม", fmt_int(tg["total_tol"]), f"เฉลี่ย {tg['total_err'] / max(tg['member_count'], 1):.1f} ผิด/คน", "muted"), unsafe_allow_html=True)
+
+    st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+    tc_l, tc_r = st.columns([1.1, 1.35], gap="medium")
+    with tc_l:
+        with st.container(border=True):
+            st.markdown("**ค่าเฉลี่ย Product / Day แยกตามทีม**")
+            tdf = tg["team_summary_df"]
+            fig_t = go.Figure(
+                go.Bar(
+                    x=tdf["ทีม"],
+                    y=tdf["เฉลี่ยต่อวัน"],
+                    marker_color=["#1E3A6D", "#2563EB", "#3B82F6", "#0EA5E9", "#0D9488"][:len(tdf)],
+                    marker_cornerradius=8,
+                    text=[f"{v:,.0f}" for v in tdf["เฉลี่ยต่อวัน"]],
+                    textposition="outside",
+                    hovertemplate="%{x}: <b>%{y:,.1f}</b> /วัน<extra></extra>",
+                )
             )
-        )
-        fig_t.add_hline(
-            y=tg["dept_avg"],
-            line_dash="dash",
-            line_color="#E11D48",
-            annotation_text=f"เฉลี่ย {fmt_int(tg['dept_avg'])}",
-            annotation_position="top right",
-            annotation_font_color="#E11D48",
-        )
-        apply_chart_style(fig_t, height=270)
-        st.plotly_chart(fig_t, use_container_width=True, config={"displayModeBar": False})
+            fig_t.add_hline(
+                y=tg["dept_avg"],
+                line_dash="dash",
+                line_color="#E11D48",
+                annotation_text=f"เฉลี่ย {fmt_int(tg['dept_avg'])}",
+                annotation_position="top right",
+                annotation_font_color="#E11D48",
+            )
+            apply_chart_style(fig_t, height=275)
+            fig_t.update_yaxes(range=[0, max(tdf["เฉลี่ยต่อวัน"].tolist() + [tg["dept_avg"]], default=1) * 1.18])
+            st.plotly_chart(fig_t, use_container_width=True, config={"displayModeBar": False})
 
-with tc_r:
-    with st.container(border=True):
-        st.markdown("**สรุปผลงานแยกตามทีม**")
-        st.dataframe(
-            tdf,
-            use_container_width=True,
-            hide_index=True,
-            height=265,
-            column_config={
-                "วันทำงานรวม": st.column_config.NumberColumn(format="%.0f"),
-                "ปริมาณงานรวม": st.column_config.NumberColumn(format="%,.0f"),
-                "เฉลี่ยต่อวัน": st.column_config.NumberColumn(format="%,.1f"),
-                "อนุมัติผิด (ไม่อนุโลม)": st.column_config.NumberColumn(format="%,.0f"),
-                "ยอดอนุโลม": st.column_config.NumberColumn(format="%,.0f"),
-            },
-        )
+    with tc_r:
+        with st.container(border=True):
+            st.markdown("**สรุปผลงานแยกตามทีม**")
+            render_glass_table(
+                tdf,
+                formats={
+                    "จำนวนคน": "{:,.0f}",
+                    "วันทำงานรวม": "{:,.0f}",
+                    "ปริมาณงานรวม": "{:,.0f}",
+                    "เฉลี่ยต่อวัน": "{:,.1f}",
+                    "อนุมัติผิด (ไม่อนุโลม)": "{:,.0f}",
+                    "ยอดอนุโลม": "{:,.0f}",
+                },
+                align={"ทีม": "left"},
+                pill_cols={"ทีม"},
+                bold_cols={"ปริมาณงานรวม", "เฉลี่ยต่อวัน"},
+                highlight_err_cols={"อนุมัติผิด (ไม่อนุโลม)"},
+            )
+else:
+    mem_curr = tg["raw"]["current"].get(selected_tg_view, [])
+    mem_prev = tg["raw"]["previous"].get(selected_tg_view, [])
+    tm_work = sum(float(m.get("total", 0) or 0) for m in mem_curr)
+    tm_prev = sum(float(m.get("total", 0) or 0) for m in mem_prev)
+    tm_days = sum(float(m.get("work_days", 0) or 0) for m in mem_curr)
+    tm_err = sum(float(m.get("qc_err", 0) or 0) for m in mem_curr)
+    tm_tol = sum(float(m.get("qc_tol", 0) or 0) for m in mem_curr)
+    tm_avg = (tm_work / tm_days) if tm_days > 0 else 0.0
+    tm_chg = ((tm_work - tm_prev) / tm_prev * 100.0) if tm_prev > 0 else None
+    diff_dept = tm_avg - tg["dept_avg"]
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.markdown(
+        kpi_html(
+            f"ปริมาณงานรวม ({selected_tg_view})",
+            fmt_int(tm_work),
+            f"{'↑' if (tm_chg or 0) >= 0 else '↓'} {tm_chg:+.1f}% จากเดือนก่อน" if tm_chg is not None else "ไม่มีข้อมูลเดือนก่อน",
+            "up" if (tm_chg or 0) >= 0 else ("down" if tm_chg is not None else "muted"),
+        ),
+        unsafe_allow_html=True,
+    )
+    k2.markdown(
+        kpi_html(
+            f"เฉลี่ยต่อวัน ({selected_tg_view})",
+            f"{tm_avg:,.0f}",
+            f"{'สูงกว่า' if diff_dept >= 0 else 'ต่ำกว่า'}เฉลี่ยแผนก {abs(diff_dept):,.0f}",
+            "up" if diff_dept >= 0 else "down",
+        ),
+        unsafe_allow_html=True,
+    )
+    k3.markdown(kpi_html("อนุมัติผิด (ไม่อนุโลม)", fmt_int(tm_err), f"{len(mem_curr)} คนในทีม", "down"), unsafe_allow_html=True)
+    k4.markdown(kpi_html("ยอดอนุโลมรวม", fmt_int(tm_tol), f"{fmt_int(tm_days)} วันทำงานรวม", "muted"), unsafe_allow_html=True)
+
+    st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+    mem_sorted = sorted(mem_curr, key=lambda x: float(x.get("prod_day", 0) or 0), reverse=True)
+    mem_df = pd.DataFrame([
+        {
+            "อันดับ": idx,
+            "ชื่อเล่น — ชื่อ-นามสกุล": f"{m.get('nickname', '')} — {m.get('full_name', '')}",
+            "วันทำงาน": float(m.get("work_days", 0) or 0),
+            "ปริมาณงานรวม": float(m.get("total", 0) or 0),
+            "Product / Day": float(m.get("prod_day", 0) or 0),
+            "อนุมัติผิด (ไม่อนุโลม)": float(m.get("qc_err", 0) or 0),
+            "ยอดอนุโลม": float(m.get("qc_tol", 0) or 0),
+        }
+        for idx, m in enumerate(mem_sorted, start=1)
+    ])
+
+    tc_l, tc_r = st.columns([1.05, 1.45], gap="medium")
+    with tc_l:
+        with st.container(border=True):
+            st.markdown(f"**Product / Day รายบุคคล — {selected_tg_view}**")
+            bar_cols = ["#1E3A6D", "#2563EB", "#3B82F6", "#0EA5E9", "#0D9488", "#38BDF8"]
+            fig_m = go.Figure(
+                go.Bar(
+                    x=[m.get("nickname", "") for m in mem_sorted],
+                    y=[float(m.get("prod_day", 0) or 0) for m in mem_sorted],
+                    marker_color=[bar_cols[i % len(bar_cols)] for i in range(len(mem_sorted))],
+                    marker_cornerradius=8,
+                    text=[f"{float(m.get('prod_day', 0) or 0):,.0f}" for m in mem_sorted],
+                    textposition="outside",
+                    hovertemplate="%{x}: <b>%{y:,.1f}</b> /วัน<extra></extra>",
+                )
+            )
+            fig_m.add_hline(
+                y=tm_avg,
+                line_dash="dash",
+                line_color="#2563EB",
+                annotation_text=f"เฉลี่ยทีม {fmt_int(tm_avg)}",
+                annotation_position="top left",
+                annotation_font_color="#2563EB",
+            )
+            fig_m.add_hline(
+                y=tg["dept_avg"],
+                line_dash="dot",
+                line_color="#E11D48",
+                annotation_text=f"เฉลี่ยแผนก {fmt_int(tg['dept_avg'])}",
+                annotation_position="top right",
+                annotation_font_color="#E11D48",
+            )
+            apply_chart_style(fig_m, height=275)
+            max_y = max([float(m.get("prod_day", 0) or 0) for m in mem_sorted] + [tm_avg, tg["dept_avg"]], default=1)
+            fig_m.update_yaxes(range=[0, max_y * 1.22])
+            st.plotly_chart(fig_m, use_container_width=True, config={"displayModeBar": False})
+
+    with tc_r:
+        with st.container(border=True):
+            st.markdown(f"**ผลงานรายบุคคล — {selected_tg_view}**")
+            render_glass_table(
+                mem_df,
+                formats={
+                    "วันทำงาน": "{:,.0f}",
+                    "ปริมาณงานรวม": "{:,.0f}",
+                    "Product / Day": "{:,.1f}",
+                    "อนุมัติผิด (ไม่อนุโลม)": "{:,.0f}",
+                    "ยอดอนุโลม": "{:,.0f}",
+                },
+                align={"อันดับ": "center", "ชื่อเล่น — ชื่อ-นามสกุล": "left"},
+                rank_mode="perf",
+                bold_cols={"Product / Day"},
+                highlight_err_cols={"อนุมัติผิด (ไม่อนุโลม)"},
+            )
 
 # ---------------------------------------------------------------------------
 # SECTION 03: Performance พนักงาน Temp
@@ -1051,10 +1342,10 @@ k3.markdown(kpi_html("ยอดผิด QC รวม", fmt_int(tmp["total_err"]
 k4.markdown(kpi_html("ยอดผิด = 0", f"{tmp['zero_err_count']} คน", "ความแม่นยำ 100%", "up"), unsafe_allow_html=True)
 
 st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
-tmp_l, tmp_r = st.columns([1.15, 1.45], gap="medium")
+tmp_l, tmp_r = st.columns([1.1, 1.45], gap="medium")
 with tmp_l:
     with st.container(border=True):
-        st.markdown("**สัดส่วนจำนวนคนและเฉลี่ย/วัน แยกกลุ่มวันทำงาน**")
+        st.markdown("**ค่าเฉลี่ย/วัน แยกตามกลุ่มวันทำงาน**")
         gdf = tmp["group_df"]
         fig_g = go.Figure(
             go.Bar(
@@ -1068,22 +1359,25 @@ with tmp_l:
             )
         )
         apply_chart_style(fig_g, height=255)
+        fig_g.update_yaxes(range=[0, max(gdf["เฉลี่ย/วัน"].tolist(), default=1) * 1.2])
         st.plotly_chart(fig_g, use_container_width=True, config={"displayModeBar": False})
 
 with tmp_r:
     with st.container(border=True):
         st.markdown("**ตารางสรุปตามกลุ่มวันทำงาน**")
-        st.dataframe(
+        render_glass_table(
             gdf,
-            use_container_width=True,
-            hide_index=True,
-            height=250,
-            column_config={
-                "วันทำงานรวม": st.column_config.NumberColumn(format="%.0f"),
-                "อนุมัติรวม": st.column_config.NumberColumn(format="%,.0f"),
-                "เฉลี่ย/วัน": st.column_config.NumberColumn(format="%,.1f"),
-                "ยอดผิด QC": st.column_config.NumberColumn(format="%,.0f"),
+            formats={
+                "จำนวนคน": "{:,.0f}",
+                "วันทำงานรวม": "{:,.0f}",
+                "อนุมัติรวม": "{:,.0f}",
+                "เฉลี่ย/วัน": "{:,.1f}",
+                "ยอดผิด QC": "{:,.0f}",
             },
+            align={"กลุ่ม": "left"},
+            pill_cols={"กลุ่ม"},
+            bold_cols={"อนุมัติรวม", "เฉลี่ย/วัน"},
+            highlight_err_cols={"ยอดผิด QC"},
         )
 
 # ---------------------------------------------------------------------------
@@ -1117,30 +1411,41 @@ with tab_rt:
 
     with st.container(border=True):
         st.markdown("**กลุ่มหลัก (ทำงาน 10 วันขึ้นไป)**")
-        st.dataframe(
+        render_glass_table(
             tmp["main_rank_df"],
-            use_container_width=True,
-            hide_index=True,
-            column_config={
-                "วันทำงาน": st.column_config.NumberColumn(format="%.0f"),
-                "เฉลี่ย/วัน": st.column_config.NumberColumn(format="%,.0f"),
-                "ยอดผิด QC": st.column_config.NumberColumn(format="%,.0f"),
-                "คะแนนรวม (%)": st.column_config.NumberColumn(format="%.2f%%"),
+            formats={
+                "วันทำงาน": "{:,.0f}",
+                "เฉลี่ย/วัน": "{:,.0f}",
+                "ยอดผิด QC": "{:,.0f}",
+                "มาทำงาน (10%)": "{:.2f}%",
+                "อนุมัติ (25%)": "{:.2f}%",
+                "ยอดผิด QC (65%)": "{:.2f}%",
+                "คะแนนรวม (%)": "{:.2f}%",
             },
+            align={"อันดับ": "center", "ชื่อ-นามสกุล": "left"},
+            rank_mode="perf",
+            score_cols={"คะแนนรวม (%)"},
+            highlight_err_cols={"ยอดผิด QC"},
+            max_height_px=420,
         )
     if not tmp["special_rank_df"].empty:
         with st.container(border=True):
-            st.markdown("**กลุ่มพิเศษ (ทำงาน 1–9 วัน · S1–S" + str(len(tmp["special_rank_df"])) + ")**")
-            st.dataframe(
+            st.markdown(f"**กลุ่มพิเศษ (ทำงาน 1–9 วัน · S1–S{len(tmp['special_rank_df'])})**")
+            render_glass_table(
                 tmp["special_rank_df"],
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "วันทำงาน": st.column_config.NumberColumn(format="%.0f"),
-                    "เฉลี่ย/วัน": st.column_config.NumberColumn(format="%,.0f"),
-                    "ยอดผิด QC": st.column_config.NumberColumn(format="%,.0f"),
-                    "คะแนนรวม (%)": st.column_config.NumberColumn(format="%.2f%%"),
+                formats={
+                    "วันทำงาน": "{:,.0f}",
+                    "เฉลี่ย/วัน": "{:,.0f}",
+                    "ยอดผิด QC": "{:,.0f}",
+                    "มาทำงาน (10%)": "{:.2f}%",
+                    "อนุมัติ (25%)": "{:.2f}%",
+                    "ยอดผิด QC (65%)": "{:.2f}%",
+                    "คะแนนรวม (%)": "{:.2f}%",
                 },
+                align={"อันดับ": "center", "ชื่อ-นามสกุล": "left"},
+                rank_mode="perf",
+                score_cols={"คะแนนรวม (%)"},
+                highlight_err_cols={"ยอดผิด QC"},
             )
 
 with tab_rg:
@@ -1170,17 +1475,21 @@ with tab_rg:
         st.plotly_chart(fig_gr, use_container_width=True, config={"displayModeBar": False})
 
     with st.container(border=True):
-        st.dataframe(
+        render_glass_table(
             tg["ranking_df"],
-            use_container_width=True,
-            hide_index=True,
-            column_config={
-                "วันทำงาน": st.column_config.NumberColumn(format="%.0f"),
-                "ปริมาณงานรวม": st.column_config.NumberColumn(format="%,.0f"),
-                "Product / Day": st.column_config.NumberColumn(format="%,.1f"),
-                "อนุมัติผิด (ไม่อนุโลม)": st.column_config.NumberColumn(format="%,.0f"),
-                "ยอดอนุโลม": st.column_config.NumberColumn(format="%,.0f"),
+            formats={
+                "วันทำงาน": "{:,.0f}",
+                "ปริมาณงานรวม": "{:,.0f}",
+                "Product / Day": "{:,.1f}",
+                "อนุมัติผิด (ไม่อนุโลม)": "{:,.0f}",
+                "ยอดอนุโลม": "{:,.0f}",
             },
+            align={"อันดับ": "center", "ชื่อเล่น — ชื่อ-นามสกุล": "left", "ทีม": "center"},
+            rank_mode="perf",
+            pill_cols={"ทีม"},
+            bold_cols={"Product / Day"},
+            highlight_err_cols={"อนุมัติผิด (ไม่อนุโลม)"},
+            max_height_px=440,
         )
 
 # ---------------------------------------------------------------------------
@@ -1215,17 +1524,19 @@ with ec_l:
         )
         apply_chart_style(fig_eg, height=320)
         st.plotly_chart(fig_eg, use_container_width=True, config={"displayModeBar": False})
-        st.dataframe(
+        render_glass_table(
             tg["error_df"],
-            use_container_width=True,
-            hide_index=True,
-            height=290,
-            column_config={
-                "อนุมัติผิด (ไม่อนุโลม)": st.column_config.NumberColumn(format="%,.0f"),
-                "ยอดอนุโลม": st.column_config.NumberColumn(format="%,.0f"),
-                "ปริมาณงานรวม": st.column_config.NumberColumn(format="%,.0f"),
-                "อัตราอนุมัติผิดรวม (%)": st.column_config.NumberColumn(format="%.3f%%"),
+            formats={
+                "อนุมัติผิด (ไม่อนุโลม)": "{:,.0f}",
+                "ยอดอนุโลม": "{:,.0f}",
+                "ปริมาณงานรวม": "{:,.0f}",
+                "อัตราอนุมัติผิดรวม (%)": "{:.3f}%",
             },
+            align={"อันดับ": "center", "ชื่อเล่น — ชื่อ-นามสกุล": "left", "ทีม": "center"},
+            rank_mode="err",
+            pill_cols={"ทีม"},
+            highlight_err_cols={"อนุมัติผิด (ไม่อนุโลม)"},
+            max_height_px=340,
         )
 
 with ec_r:
@@ -1246,17 +1557,18 @@ with ec_r:
         )
         apply_chart_style(fig_ep, height=320)
         st.plotly_chart(fig_ep, use_container_width=True, config={"displayModeBar": False})
-        st.dataframe(
+        render_glass_table(
             tmp["error_df"],
-            use_container_width=True,
-            hide_index=True,
-            height=290,
-            column_config={
-                "วันทำงาน": st.column_config.NumberColumn(format="%.0f"),
-                "อนุมัติรวม": st.column_config.NumberColumn(format="%,.0f"),
-                "ยอดผิด QC": st.column_config.NumberColumn(format="%,.0f"),
-                "อัตราผิด (%)": st.column_config.NumberColumn(format="%.3f%%"),
+            formats={
+                "วันทำงาน": "{:,.0f}",
+                "อนุมัติรวม": "{:,.0f}",
+                "ยอดผิด QC": "{:,.0f}",
+                "อัตราผิด (%)": "{:.3f}%",
             },
+            align={"อันดับ": "center", "ชื่อ-นามสกุล": "left"},
+            rank_mode="err",
+            highlight_err_cols={"ยอดผิด QC"},
+            max_height_px=340,
         )
 
 # ---------------------------------------------------------------------------
@@ -1299,7 +1611,6 @@ for col, key, title_txt, color_hex in [
                     y=[ys[0]],
                     marker_color="#94A3B8",
                     marker_cornerradius=6,
-                    name=f"ปี {cost['prev_year']}",
                     showlegend=False,
                 )
             )
@@ -1385,16 +1696,18 @@ with qr:
 
 with st.container(border=True):
     st.markdown("**ตารางสรุปผลงานทีม QC**")
-    st.dataframe(
+    render_glass_table(
         qct["df"],
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "T+7": st.column_config.NumberColumn(format="%,.0f"),
-            "R1–R10": st.column_config.NumberColumn(format="%,.0f"),
-            "รวมทั้งหมด": st.column_config.NumberColumn(format="%,.0f"),
-            "เจอผิด": st.column_config.NumberColumn(format="%,.0f"),
-            "วันทำงาน": st.column_config.NumberColumn(format="%.0f"),
-            "Product / Day": st.column_config.NumberColumn(format="%,.0f"),
+        formats={
+            "T+7": "{:,.0f}",
+            "R1–R10": "{:,.0f}",
+            "รวมทั้งหมด": "{:,.0f}",
+            "เจอผิด": "{:,.0f}",
+            "วันทำงาน": "{:,.0f}",
+            "Product / Day": "{:,.0f}",
         },
+        align={"อันดับ": "center", "ชื่อเล่น": "left", "ชื่อ-นามสกุล": "left"},
+        rank_mode="perf",
+        bold_cols={"รวมทั้งหมด", "Product / Day"},
+        total_last_row=True,
     )
